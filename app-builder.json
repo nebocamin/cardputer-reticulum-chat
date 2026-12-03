@@ -1,0 +1,36 @@
+{
+  "package_name": "reticulum-chat",
+  "version": "0.1.0",
+  "app_name": "Reticulum Chat",
+  "bin_name": "reticulum-chat",
+  "description": "Minimal LXMF chat over Reticulum for the CardputerZero",
+  "store": {
+    "summary": "Keyboard-first chat over Reticulum/LXMF",
+    "description": "A compact keyboard-first chat for the M5 CardputerZero that talks to other Reticulum nodes with LXMF. Messages are end-to-end encrypted and signed by your Reticulum identity. Works over AutoInterface on the local network or an optional RNode LoRa interface.",
+    "categories": ["Radio & Comms"],
+    "screenshots": ["screenshots/main.png"],
+    "icon": "packaging/icon.png",
+    "license": "MIT",
+    "author": {
+      "github": "cardputerzero",
+      "display_name": "CardputerZero User"
+    },
+    "share_code": "RNCH",
+    "source_repo": "https://github.com/nebocamin/cardputer-reticulum-chat",
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": true,
+      "additional_hardware": true,
+      "background_service": false,
+      "external_display": false
+    },
+    "locales": {
+      "de": {
+        "title": "Reticulum Chat",
+        "summary": "Chat über Reticulum/LXMF"
+      }
+    }
+  }
+}
