@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="assets/logo.png" width="820" alt="Reticulum Chat – Logo">
+</p>
+
+<p align="center">
+  <a href="https://github.com/nebocamin/cardputer-reticulum-chat/releases/latest"><img src="https://img.shields.io/github/v/release/nebocamin/cardputer-reticulum-chat?label=release&amp;color=50dc78&amp;style=flat-square" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nebocamin/cardputer-reticulum-chat?label=license&amp;color=73cdff&amp;style=flat-square" alt="Lizenz"></a>
+  <img src="https://img.shields.io/badge/platform-CardputerZero-73cdff?style=flat-square" alt="Plattform">
+  <img src="https://img.shields.io/badge/protocol-Reticulum%20%2F%20LXMF-50dc78?style=flat-square" alt="Protokoll">
+</p>
+
 # Reticulum Chat für den CardputerZero
 
 Ein winziger, tastaturzentrierter Chat für den **M5 CardputerZero** (aarch64
@@ -35,6 +46,7 @@ cardputer/
 │   └── store.py            SQLite-Verlauf (messages.db)
 ├── tests/                  Unittests ohne Netzwerk/Display
 ├── packaging/              AppBuilder/.deb-Paketierung
+├── assets/                 Logo (SVG + PNG)
 ├── screenshots/main.png    320×170 Store-Screenshot
 └── app-builder.json        AppStore-Metadaten
 ```
