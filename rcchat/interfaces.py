@@ -79,7 +79,8 @@ def load_interface_settings(config):
     if tcp is None:
         tcp = _find_data(entries, interface_type="TCPClientInterface")
     if tcp is not None:
-        values["tcp_enabled"] = _parse_bool(tcp.get("enabled"), False)
+        enabled = tcp.get("enabled", tcp.get("interface_enabled"))
+        values["tcp_enabled"] = _parse_bool(enabled, False)
         values["tcp_host"] = str(tcp.get("target_host") or "").strip()[:120]
         port = str(tcp.get("target_port") or "").strip()
         if port.isdigit():
@@ -87,7 +88,8 @@ def load_interface_settings(config):
 
     auto = _find_data(entries, interface_type="AutoInterface")
     if auto is not None:
-        values["auto_enabled"] = _parse_bool(auto.get("enabled"), True)
+        enabled = auto.get("enabled", auto.get("interface_enabled"))
+        values["auto_enabled"] = _parse_bool(enabled, True)
     return values
 
 

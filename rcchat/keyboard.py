@@ -38,6 +38,21 @@ SPECIAL = {
     "KEY_RIGHT": "right",
     "KEY_HOME": "home",
     "KEY_END": "end",
+    "KEY_PAGEUP": "pageup",
+    "KEY_PAGEDOWN": "pagedown",
+}
+
+REPEATABLE = {
+    "KEY_BACKSPACE",
+    "KEY_DELETE",
+    "KEY_LEFT",
+    "KEY_RIGHT",
+    "KEY_UP",
+    "KEY_DOWN",
+    "KEY_HOME",
+    "KEY_END",
+    "KEY_PAGEUP",
+    "KEY_PAGEDOWN",
 }
 
 # The built-in Cardputer Zero keyboard (tca8418c) selects its Sym layer in
@@ -179,16 +194,20 @@ class Keyboard:
         if name in CTRL_KEYS:
             self.ctrl = value != 0
             return
-        if value != 1:
+        if value == 0:
+            return
+        if value == 2 and name not in REPEATABLE:
             return
         if name == "KEY_CAPSLOCK":
-            self.caps = not self.caps
+            if value == 1:
+                self.caps = not self.caps
             return
         if self.ctrl:
-            if name == "KEY_C":
-                events.append(("ctrl_c", None))
-            elif name == "KEY_L":
-                events.append(("ctrl_l", None))
+            if value == 1:
+                if name == "KEY_C":
+                    events.append(("ctrl_c", None))
+                elif name == "KEY_L":
+                    events.append(("ctrl_l", None))
             return
         if vendor and code in CARDPUTER_SYMBOLS:
             events.append(("char", CARDPUTER_SYMBOLS[code]))

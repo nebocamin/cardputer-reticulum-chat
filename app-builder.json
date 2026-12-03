@@ -1,6 +1,6 @@
 {
   "package_name": "reticulum-chat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "app_name": "Reticulum Chat",
   "bin_name": "reticulum-chat",
   "description": "Minimal LXMF chat over Reticulum for the CardputerZero",

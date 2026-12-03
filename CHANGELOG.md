@@ -2,6 +2,46 @@
 
 Alle nennenswerten Änderungen an *Reticulum Chat für den CardputerZero*.
 
+## 0.2.0-m5stack6 – 2026-12-03
+
+### Behoben
+
+- Reticulum/LXMF wird wieder im Hauptthread gestartet. Die Bibliotheken
+  installieren `SIGINT`/`SIGTERM`-Handler, was in einem Worker-Thread mit
+  `signal only works in main thread` scheitert. Die UI zeichnet vorher einen
+  Startbildschirm und startet dann blockierend.
+
+## 0.2.0-m5stack5 – 2026-12-03
+
+### Neu
+
+- Getrennte Chats pro Peer: eingehende Nachrichten landen beim richtigen
+  Absender, inklusive Ungelesen-Zähler in der Kontaktliste.
+- Dauerhafter Verlauf in `messages.db` (SQLite), pro Peer getrennt.
+- Kontakte und entdeckte Peers sind getrennt. Announces füllen nur noch einen
+  begrenzten Peer-Cache; `/save` macht daraus einen Kontakt. Alte
+  Auto-Kontakte werden einmalig migriert und gesichert.
+- Kontaktliste mit Tipp-Filter nach Name/Adresse.
+- Zeitstempel, Scrollback (Left/Right, Home/End, PageUp/PageDown) und
+  Cursor-Bewegung in der Eingabe.
+- Auto-Repeat für Backspace und Navigationstasten.
+
+### Behoben
+
+- Identität und Reticulum-Zustand sind nur noch für den Besitzer lesbar
+  (`0600`/`0700`). Eine unlesbare Identität wird nicht mehr stillschweigend
+  durch eine neue ersetzt.
+- Senden nutzt eine Warteschlange statt eines Threads pro Nachricht.
+- Installationsskript verwendet den echten Benutzer statt hartkodiert `pi`;
+  der Launcher nutzt `$APP_INSTALL_DIR`.
+- Interface-Config akzeptiert `enabled` und `interface_enabled`.
+- `/clear` löscht nur den aktuellen Chat.
+
+### Tests
+
+- Unittests für Config/Migration, Kontaktlimits, Peer-Cache, SQLite-Verlauf,
+  Chat-Zustand, Interface-Parsing, Tastatur und Rendering.
+
 ## 0.1.0-m5stack4 – 2026-12-03
 
 ### Neu

@@ -1,8 +1,21 @@
 #!/bin/sh
 set -e
-for grp in input video; do
-    if getent group "$grp" >/dev/null && id -u pi >/dev/null 2>&1; then
-        usermod -aG "$grp" pi || true
-    fi
+
+# Add the real desktop user to the input/video groups.  APPLaunch and manual
+# installs run as root, so SUDO_USER is usually the right answer; fall back to
+# every regular user when the package is installed unattended.
+target_users="${SUDO_USER:-}"
+if [ -z "$target_users" ] || [ "$target_users" = "root" ]; then
+    target_users="$(awk -F: '$3 >= 1000 && $3 < 65000 && $6 != "" { print $1 }' /etc/passwd)"
+fi
+
+for user in $target_users; do
+    id -u "$user" >/dev/null 2>&1 || continue
+    for grp in input video; do
+        if getent group "$grp" >/dev/null 2>&1; then
+            usermod -aG "$grp" "$user" || true
+        fi
+    done
 done
+
 exit 0

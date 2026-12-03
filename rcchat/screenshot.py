@@ -1,3 +1,5 @@
+import time
+
 from PIL import Image, ImageDraw
 
 from .render import load_font, render
@@ -7,15 +9,17 @@ PEER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 
 
 def _snapshot():
+    now = time.time()
     messages = [
-        {"id": 1, "dir": SYS, "text": "online as Cardputer", "status": "", "peer": ""},
-        {"id": 2, "dir": SYS, "text": "peer set to " + PEER, "status": "", "peer": ""},
+        {"id": 1, "dir": SYS, "text": "online as Cardputer", "status": "", "peer": "", "ts": now - 420},
+        {"id": 2, "dir": SYS, "text": "peer set to Alice", "status": "", "peer": "", "ts": now - 360},
         {
             "id": 3,
             "dir": IN,
             "text": "hallo, bist du ueber LoRa erreichbar?",
             "status": "",
             "peer": PEER,
+            "ts": now - 300,
         },
         {
             "id": 4,
@@ -23,6 +27,7 @@ def _snapshot():
             "text": "ja, komme gerade ueber AutoInterface rein",
             "status": "delivered",
             "peer": PEER,
+            "ts": now - 240,
         },
         {
             "id": 5,
@@ -30,6 +35,7 @@ def _snapshot():
             "text": "super. schick mir mal die koordinaten",
             "status": "",
             "peer": PEER,
+            "ts": now - 180,
         },
         {
             "id": 6,
@@ -37,6 +43,7 @@ def _snapshot():
             "text": "52.5200, 13.4050",
             "status": "delivered",
             "peer": PEER,
+            "ts": now - 120,
         },
         {
             "id": 7,
@@ -44,6 +51,7 @@ def _snapshot():
             "text": "danke, bis gleich",
             "status": "",
             "peer": PEER,
+            "ts": now - 60,
         },
         {
             "id": 8,
@@ -51,16 +59,20 @@ def _snapshot():
             "text": "bis gleich!",
             "status": "delivered",
             "peer": PEER,
+            "ts": now - 30,
         },
-        {"id": 9, "dir": SYS, "text": "announced", "status": "", "peer": ""},
+        {"id": 9, "dir": SYS, "text": "announced", "status": "", "peer": "", "ts": now - 10},
     ]
     return {
         "messages": messages,
         "peer": PEER,
+        "peer_name": "Alice",
+        "unread": {},
         "address": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
         "status": "ready",
         "error": "",
         "name": "Cardputer",
+        "revision": 9,
     }
 
 

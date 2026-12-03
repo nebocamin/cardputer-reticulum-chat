@@ -31,7 +31,9 @@ cardputer/
 │   ├── render.py           Zeichnet den Chat (Pillow)
 │   ├── screenshot.py       Demo-Screenshot + Icon
 │   ├── headless.py         Terminal-Chat zum Testen
-│   └── state.py            Thread-sicherer Nachrichten-Log
+│   ├── state.py            Thread-sichere, pro Peer getrennte Chats
+│   └── store.py            SQLite-Verlauf (messages.db)
+├── tests/                  Unittests ohne Netzwerk/Display
 ├── packaging/              AppBuilder/.deb-Paketierung
 ├── screenshots/main.png    320×170 Store-Screenshot
 └── app-builder.json        AppStore-Metadaten
@@ -51,7 +53,7 @@ git clone https://github.com/CardputerZero/AppBuilder.git ~/AppBuilder
 ~/AppBuilder/scripts/pack-deb.sh . --output-dir dist
 ```
 
-Ergebnis: `dist/reticulum-chat_0.1.0-m5stack4_arm64.deb`.
+Ergebnis: `dist/reticulum-chat_0.2.0-m5stack6_arm64.deb`.
 
 ### CI-Variante
 
@@ -63,19 +65,23 @@ verwendest).
 ## Installieren
 
 ```bash
-scp dist/reticulum-chat_0.1.0-m5stack4_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/reticulum-chat_0.1.0-m5stack4_arm64.deb"
+scp dist/reticulum-chat_0.2.0-m5stack6_arm64.deb <user>@<device-ip>:/tmp/
+ssh <user>@<device-ip> "sudo dpkg -i /tmp/reticulum-chat_0.2.0-m5stack6_arm64.deb"
 ```
 
 Danach im APPLaunch starten. Beim ersten Start wird eine Identität unter
 `~/.local/share/reticulum-chat/identity` erzeugt und eine Reticulum-Config
-unter `~/.local/share/reticulum-chat/rns/config` angelegt.
+unter `~/.local/share/reticulum-chat/rns/config` angelegt. Identität,
+RNS-/LXMF-Zustand und Verlauf werden mit Dateirechten `0600` und
+Verzeichnissen `0700` abgelegt. Das Installationsskript trägt den
+installierenden Benutzer (bzw. alle regulären Benutzer) in die Gruppen
+`input` und `video` ein.
 
 ## Releases
 
 Fertige `.deb`-Pakete liegen unter
 [github.com/nebocamin/cardputer-reticulum-chat/releases](https://github.com/nebocamin/cardputer-reticulum-chat/releases).
-Aktuell: `0.1.0-m5stack4` für `arm64` (CardputerZero). Die Änderungen stehen in
+Aktuell: `0.2.0-m5stack6` für `arm64` (CardputerZero). Die Änderungen stehen in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Bedienung
@@ -84,12 +90,16 @@ Aktuell: `0.1.0-m5stack4` für `arm64` (CardputerZero). Die Änderungen stehen i
 |---|---|
 | Buchstaben/Zahlen | Text eingeben |
 | Enter | Nachricht senden / Befehl ausführen / Kontakt wählen / Feld bearbeiten |
-| Backspace | Zeichen löschen |
-| ESC | Eingabe, Kontaktliste oder Einstellungen verwerfen; bei leerer Eingabe beenden |
+| Backspace | Zeichen links vom Cursor löschen (mit Auto-Repeat) |
+| Left/Right | Cursor in der Eingabe bewegen; bei leerer Eingabe im Verlauf scrollen |
+| Home/End | Cursor an Zeilenanfang/-ende; bei leerer Eingabe an den Verlaufsanfang/-ende |
+| PageUp/PageDown | im Verlauf blättern |
+| ESC | Eingabe, Suche, Kontaktliste oder Einstellungen verwerfen; bei leerer Eingabe zuerst Scroll zurücksetzen, dann beenden |
 | Tab | Kontaktliste öffnen; zweites Tab öffnet die Einstellungen; drittes Tab zurück zum Chat |
-| Up/Down | Verlauf durchblättern; in Kontaktliste/Einstellungen navigieren |
+| Up/Down | Befehlsverlauf durchblättern; in Kontaktliste/Einstellungen navigieren |
 | 1–9 | in Kontaktliste/Einstellungen direkt den Eintrag wählen |
 | Ctrl+C | Beenden |
+| Ctrl+L | Eingabezeile leeren |
 
 Die blaue **Sym**-Ebene wird bereits vom eingebauten Tastaturtreiber
 ausgewählt. Wichtig für Befehle: **Sym+N = `/`**, Sym+9 = `(`, Sym+0 = `)`.
@@ -105,15 +115,15 @@ Befehle (in der Eingabezeile):
 | `/help` | Befehlsübersicht |
 | `/contacts` | Kontaktliste öffnen (wie Tab) |
 | `/settings` | Interface-Einstellungen öffnen (wie zweites Tab) |
-| `/to <name\|#\|hex>` | Kontakt per Name, Listenposition oder Adresse wählen |
+| `/to <name\|#\|hex>` | Kontakt oder entdeckten Peer per Name, Listenposition oder Adresse wählen |
 | `/to` | aktuellen Peer anzeigen |
 | `/save [name]` | aktuellen Peer als Kontakt speichern oder umbenennen |
 | `/add <name> <hex>` | Kontakt direkt hinzufügen |
-| `/del <name\|#>` | Kontakt löschen |
+| `/del <name\|#>` | Kontakt oder entdeckten Peer entfernen |
 | `/name <text>` | eigenen Anzeigenamen setzen und erneut announcen |
 | `/addr` | eigene LXMF-Adresse anzeigen |
 | `/announce` | jetzt announcen |
-| `/clear` | Chat-Verlauf leeren |
+| `/clear` | Verlauf des aktuellen Chats leeren |
 | `/quit` | beenden |
 
 Ablauf zu zweit:
@@ -123,29 +133,34 @@ Ablauf zu zweit:
 3. `/announce` auf beiden Geräten (oder kurz warten), dann schreiben.
 
 Kommt eine Nachricht von einem noch unbekannten Peer und ist kein Peer gesetzt,
-übernimmt der Chat diesen Absender automatisch als Antwortziel.
+übernimmt der Chat diesen Absender automatisch als Antwortziel. Nachrichten
+anderer Peers landen im jeweiligen Chat und werden in der Kontaktliste als
+ungelesen markiert.
 
-## Kontakte
+## Kontakte und entdeckte Peers
 
 Die Kontaktliste speichert Anzeigename und LXMF-Adresse in `config.json`.
 Öffnen mit **Tab** oder `/contacts`; mit **Up/Down** oder **1–9** wählen,
-**Enter** bestätigt, **ESC** bricht ab. Der aktuell gewählte Kontakt ist in der
-Liste markiert, seine vollständige Adresse steht in der Fußzeile. In der
+**Enter** bestätigt, **ESC** bricht ab. Tippen filtert die Liste nach Name oder
+Adresse; **Backspace** löscht den Filter. Der aktuell gewählte Eintrag ist
+markiert, seine vollständige Adresse steht in der Fußzeile. In der
 Statusleiste erscheint statt der Kurzadresse der Kontaktname.
 
-Neue Kontakte entstehen automatisch:
+Der Chat trennt bewusst zwischen **Kontakten** und **entdeckten Peers**:
 
-- LXMF-Announces im Netz werden übernommen, inklusive des angekündigten
-  Anzeigenamens.
-- Eingehende Nachrichten unbekannter Absender werden gespeichert.
-- Eine per `/to <32-hex>` gesetzte Adresse wird als `peer-<erste 8 Zeichen>`
-  angelegt.
+- Kontakte sind dauerhaft gespeicherte, von dir bestätigte Einträge. Sie
+  erscheinen zuerst und haben ein festes Namenslimit (200).
+- Entdeckte Peers kommen aus LXMF-Announces oder eingehenden Nachrichten. Sie
+  werden in einem begrenzten Cache (200 Einträge) mit `last_seen` geführt und
+  im Picker mit `~` markiert. Sie füllen die Kontaktliste nicht mehr auf.
+- Mit `/save <name>` wird der aktuelle Peer zum Kontakt. `/del <name>` entfernt
+  Kontakt oder Peer, ohne den Chat-Verlauf zu löschen.
 
 Namen müssen eindeutig sein. Kollidiert ein automatisch übernommener Name mit
 einem vorhandenen Kontakt, hängt der Chat die Kurzadresse an, z. B.
-`Mira (a1b2c3)`. Mit `/save <name>` lässt sich der aktuelle Peer umbenennen;
-`/del <name>` entfernt einen Kontakt, ohne den Chat-Verlauf zu löschen.
-Kontakte bleiben nach einem Neustart erhalten.
+`Mira (a1b2c3)`. Beim ersten Start nach dem Update werden alte, automatisch
+angelegte Kontakte einmalig in den Peer-Cache verschoben; die ursprüngliche
+`config.json` bleibt als `config.json.pre-peers.bak` gesichert.
 
 ## Interface-Einstellungen
 
@@ -216,6 +231,9 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 
+# Unittests (ohne Netzwerk, Framebuffer oder RNS/LXMF)
+python3 -m unittest discover -s tests -v
+
 # Terminal-Chat (kein Framebuffer nötig)
 python3 main.py --headless --data-dir /tmp/rcchat-test
 
@@ -235,8 +253,11 @@ sudo python3 main.py            # oder: video-/input-Gruppe + chmod auf /dev/fb0
 
 ## Grenzen
 
-- Nachrichten werden nur im RAM gehalten; nach dem Beenden ist der Verlauf weg.
-  Die Kontaktliste wird dagegen dauerhaft in `config.json` gespeichert.
+- Der Verlauf wird pro Peer in `messages.db` (SQLite) gespeichert und beim
+  Öffnen eines Chats geladen. Pro Chat werden die letzten 400 Nachrichten
+  gehalten. Systemmeldungen bleiben nur für die laufende Sitzung sichtbar.
+- Noch nicht gesendete Nachrichten werden beim Beenden nicht erneut
+  versucht und nach einem Neustart als fehlgeschlagen markiert.
 - Ohne Propagation-Node ist direkte Zustellung nötig: beide Knoten müssen
   gleichzeitig im Mesh erreichbar sein. Store-and-Forward (LXMF-Propagation)
   ist nicht vorkonfiguriert.
@@ -256,7 +277,7 @@ Vor `czdev publish` die eigenen Werte eintragen:
 Danach:
 
 ```bash
-~/AppBuilder/czdev publish --deb dist/reticulum-chat_0.1.0-m5stack4_arm64.deb
+~/AppBuilder/czdev publish --deb dist/reticulum-chat_0.2.0-m5stack6_arm64.deb
 ```
 
 ## Lizenz

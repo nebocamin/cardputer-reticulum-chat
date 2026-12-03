@@ -14,10 +14,11 @@ fi
 find "$STAGE$APP_INSTALL_DIR" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 
 tmp=$(mktemp)
-cat >"$tmp" <<'EOF'
+cat >"$tmp" <<EOF
 #!/bin/sh
-APP_DIR=/usr/share/APPLaunch/apps/reticulum-chat
-PYTHONPATH="$APP_DIR/vendor${PYTHONPATH:+:$PYTHONPATH}" exec python3 "$APP_DIR/main.py" "$@"
+APP_DIR="$APP_INSTALL_DIR"
+PYTHONPATH="\$APP_DIR/vendor\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 "\$APP_DIR/main.py" "\$@"
 EOF
-install -D -m 0755 "$tmp" "$STAGE$INSTALL_PREFIX/bin/reticulum-chat"
+install -d "$STAGE$INSTALL_PREFIX/bin"
+install -m 0755 "$tmp" "$STAGE$INSTALL_PREFIX/bin/reticulum-chat"
 rm -f "$tmp"
