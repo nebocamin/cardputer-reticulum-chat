@@ -51,7 +51,7 @@ git clone https://github.com/CardputerZero/AppBuilder.git ~/AppBuilder
 ~/AppBuilder/scripts/pack-deb.sh . --output-dir dist
 ```
 
-Ergebnis: `dist/reticulum-chat_0.1.0-m5stack3_arm64.deb`.
+Ergebnis: `dist/reticulum-chat_0.1.0-m5stack4_arm64.deb`.
 
 ### CI-Variante
 
@@ -63,8 +63,8 @@ verwendest).
 ## Installieren
 
 ```bash
-scp dist/reticulum-chat_0.1.0-m5stack3_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/reticulum-chat_0.1.0-m5stack3_arm64.deb"
+scp dist/reticulum-chat_0.1.0-m5stack4_arm64.deb pi@<device-ip>:/tmp/
+ssh pi@<device-ip> "sudo dpkg -i /tmp/reticulum-chat_0.1.0-m5stack4_arm64.deb"
 ```
 
 Danach im APPLaunch starten. Beim ersten Start wird eine Identität unter
@@ -75,7 +75,7 @@ unter `~/.local/share/reticulum-chat/rns/config` angelegt.
 
 Fertige `.deb`-Pakete liegen unter
 [github.com/nebocamin/cardputer-reticulum-chat/releases](https://github.com/nebocamin/cardputer-reticulum-chat/releases).
-Aktuell: `0.1.0-m5stack3` für `arm64` (CardputerZero). Die Änderungen stehen in
+Aktuell: `0.1.0-m5stack4` für `arm64` (CardputerZero). Die Änderungen stehen in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Bedienung
@@ -83,19 +83,20 @@ Aktuell: `0.1.0-m5stack3` für `arm64` (CardputerZero). Die Änderungen stehen i
 | Taste | Funktion |
 |---|---|
 | Buchstaben/Zahlen | Text eingeben |
-| Enter | Nachricht senden / Befehl ausführen / Kontakt wählen |
+| Enter | Nachricht senden / Befehl ausführen / Kontakt wählen / Feld bearbeiten |
 | Backspace | Zeichen löschen |
-| ESC | Eingabe oder Kontaktliste verwerfen; bei leerer Eingabe beenden |
-| Tab | Kontaktliste öffnen/schließen |
-| Up/Down | Verlauf durchblättern; in der Kontaktliste navigieren |
-| 1–9 | in der Kontaktliste direkt den Eintrag wählen |
+| ESC | Eingabe, Kontaktliste oder Einstellungen verwerfen; bei leerer Eingabe beenden |
+| Tab | Kontaktliste öffnen; zweites Tab öffnet die Einstellungen; drittes Tab zurück zum Chat |
+| Up/Down | Verlauf durchblättern; in Kontaktliste/Einstellungen navigieren |
+| 1–9 | in Kontaktliste/Einstellungen direkt den Eintrag wählen |
 | Ctrl+C | Beenden |
 
 Die blaue **Sym**-Ebene wird bereits vom eingebauten Tastaturtreiber
 ausgewählt. Wichtig für Befehle: **Sym+N = `/`**, Sym+9 = `(`, Sym+0 = `)`.
 Einmal Sym tippen wirkt auf das nächste Zeichen, zweimal tippen rastet die
 Ebene ein. Die übrigen Symbole entsprechen den blauen Aufdrucken auf den
-Tasten. Tab fügt keine Leerzeichen mehr ein; es öffnet immer die Kontakte.
+Tasten. Tab fügt keine Leerzeichen ein: Erst öffnet es die Kontakte, ein
+zweites Tab die Interface-Einstellungen.
 
 Befehle (in der Eingabezeile):
 
@@ -103,6 +104,7 @@ Befehle (in der Eingabezeile):
 |---|---|
 | `/help` | Befehlsübersicht |
 | `/contacts` | Kontaktliste öffnen (wie Tab) |
+| `/settings` | Interface-Einstellungen öffnen (wie zweites Tab) |
 | `/to <name\|#\|hex>` | Kontakt per Name, Listenposition oder Adresse wählen |
 | `/to` | aktuellen Peer anzeigen |
 | `/save [name]` | aktuellen Peer als Kontakt speichern oder umbenennen |
@@ -145,12 +147,36 @@ einem vorhandenen Kontakt, hängt der Chat die Kurzadresse an, z. B.
 `/del <name>` entfernt einen Kontakt, ohne den Chat-Verlauf zu löschen.
 Kontakte bleiben nach einem Neustart erhalten.
 
+## Interface-Einstellungen
+
+Zweimal **Tab** oder `/settings` öffnet den Einstellungsdialog. Ganz oben steht
+der **TCP Client**, damit der CardputerZero auch einen Reticulum-Knoten
+außerhalb des lokalen Netzes erreichen kann. Weitere Einträge:
+
+- **TCP Client**: Verbindung über TCP ein- oder ausschalten.
+- **TCP Host**: Hostname oder IP-Adresse des Gegenübers.
+- **TCP Port**: TCP-Port, üblicherweise `4242`.
+- **AutoInterface**: automatische Erkennung im lokalen LAN/WLAN.
+- **Save & apply**: schreibt die Einstellungen in
+  `~/.local/share/reticulum-chat/rns/config`.
+
+Mit **Up/Down** wird eine Zeile gewählt, **Enter** schaltet um oder startet die
+Bearbeitung. Während der Bearbeitung bestätigt **Enter** das Feld, **ESC**
+verwirft nur das Feld. Nach dem Speichern muss die App neu gestartet werden,
+damit Reticulum die Interfaces öffnet. Der TCP-Client verbindet sich zu einem
+`TCPServerInterface` oder einem anderen Reticulum-Transportknoten; Firewall,
+Portfreigabe und Erreichbarkeit des Hosts müssen passen. Läuft bereits ein
+anderer Reticulum-Dienst als gemeinsame *Shared Instance*, muss der TCP-Client
+dort konfiguriert werden; die App übernimmt dann dessen Interfaces.
+
 ## Netzwerk
 
 Standardmäßig ist `AutoInterface` aktiv. Damit finden sich Knoten im selben
-(LAN/WLAN-)Netz über IPv6-Link-Local automatisch. Beide Geräte müssen
-denselben Reticulum-Netzverbund erreichen; über mehrere Hops/Transportknoten
-funktioniert es ebenfalls, sofern Pfade angekündigt werden.
+(LAN/WLAN-)Netz über IPv6-Link-Local automatisch. Für Verbindungen nach
+draußen im Einstellungsdialog den **TCP Client** aktivieren und Host/Port
+eines erreichbaren Reticulum-Knotens eintragen. Beide Geräte müssen denselben
+Reticulum-Netzverbund erreichen; über mehrere Hops/Transportknoten funktioniert
+es ebenfalls, sofern Pfade angekündigt werden.
 
 Reticulum nutzt standardmäßig eine lokale *Shared Instance*. Läuft bereits ein
 anderer Reticulum-Dienst (`rnsd`, MeshChatX), verbindet sich der Chat damit.
@@ -215,6 +241,7 @@ sudo python3 main.py            # oder: video-/input-Gruppe + chmod auf /dev/fb0
   gleichzeitig im Mesh erreichbar sein. Store-and-Forward (LXMF-Propagation)
   ist nicht vorkonfiguriert.
 - Die UI ist bewusst minimal: ein Fenster, letzte Zeilen, keine Dateianhänge.
+- Interface-Änderungen werden erst nach einem Neustart der App aktiv.
 - Das Display wird exklusiv von der App beschrieben, solange sie läuft.
 
 ## Veröffentlichen (AppStore)
@@ -229,7 +256,7 @@ Vor `czdev publish` die eigenen Werte eintragen:
 Danach:
 
 ```bash
-~/AppBuilder/czdev publish --deb dist/reticulum-chat_0.1.0-m5stack3_arm64.deb
+~/AppBuilder/czdev publish --deb dist/reticulum-chat_0.1.0-m5stack4_arm64.deb
 ```
 
 ## Lizenz

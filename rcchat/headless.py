@@ -3,6 +3,7 @@ import sys
 import threading
 import time
 
+from . import interfaces
 from .backend import ReticulumChat
 from .config import clean_name, is_valid_peer, normalize_peer
 from .state import IN, OUT, ChatState
@@ -77,6 +78,14 @@ def run_headless(config):
                                 index, contact["name"], contact["address"]
                             )
                         )
+            elif command in ("settings", "interfaces"):
+                values = interfaces.load_interface_settings(config)
+                state_text = "on" if values["tcp_enabled"] else "off"
+                print("* TCP client: {}".format(state_text))
+                print("* TCP host: {}".format(values["tcp_host"] or "not set"))
+                print("* TCP port: {}".format(values["tcp_port"]))
+                auto_text = "on" if values["auto_enabled"] else "off"
+                print("* AutoInterface: {}".format(auto_text))
             elif command == "to":
                 peer = config.resolve_contact(argument)
                 if not peer:
@@ -147,7 +156,7 @@ def run_headless(config):
                 backend.announce()
             elif command in ("help", "?"):
                 print(
-                    "* /contacts /to <name|#|hex> /save [name] "
+                    "* /contacts /settings /to <name|#|hex> /save [name] "
                     "/add <name> <hex> /del <name> /name <text> "
                     "/addr /peer /announce /quit"
                 )

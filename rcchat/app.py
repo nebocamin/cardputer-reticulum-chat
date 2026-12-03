@@ -1,5 +1,6 @@
 import time
 
+from . import interfaces
 from .backend import ReticulumChat
 from .config import clean_name, is_valid_peer, normalize_peer
 from .framebuffer import Framebuffer
@@ -8,8 +9,9 @@ from .render import render
 from .state import OUT, SYS, ChatState
 
 HELP = (
-    "Tab/contacts  /to <name|#|hex>  /save [name]  /add <name> <hex>  "
-    "/del <name>  /name <text>  /addr  /peer  /announce  /clear  /help  /quit"
+    "Tab/contacts  TabTab/settings  /to <name|#|hex>  /save [name]  "
+    "/add <name> <hex>  /del <name>  /name <text>  /settings  /addr  "
+    "/peer  /announce  /clear  /help  /quit"
 )
 
 
@@ -24,8 +26,14 @@ class ChatApp:
         self.history = []
         self.history_index = 0
         self.running = True
+        self.mode = "chat"
         self.picker_index = None
-        self._picker_saved_input = ""
+        self.settings_index = 0
+        self.settings_values = dict(self.config.interfaces)
+        self.settings_edit = None
+        self.settings_edit_backup = ""
+        self.settings_status = ""
+        self._overlay_saved_input = ""
 
     def run(self):
         self.fb.open()
@@ -45,6 +53,7 @@ class ChatApp:
                     blink = int(now * 2) % 2 == 0
                     snapshot = self.state.snapshot()
                     picker = self._picker_state(snapshot)
+                    settings = self._settings_state()
                     image = render(
                         self.fb.width,
                         self.fb.height,
@@ -52,6 +61,7 @@ class ChatApp:
                         self.input,
                         blink,
                         picker,
+                        settings,
                     )
                     self.fb.show(image)
                     next_frame = now + 0.1
@@ -62,7 +72,7 @@ class ChatApp:
             self.fb.close()
 
     def _picker_state(self, snapshot):
-        if self.picker_index is None:
+        if self.mode != "contacts" or self.picker_index is None:
             return None
         contacts = self.config.contacts_sorted()
         if contacts:
@@ -75,9 +85,34 @@ class ChatApp:
             "peer": snapshot.get("peer", ""),
         }
 
+    def _settings_rows(self):
+        return [
+            {"key": "tcp_enabled", "label": "TCP Client", "kind": "toggle"},
+            {"key": "tcp_host", "label": "TCP Host", "kind": "text"},
+            {"key": "tcp_port", "label": "TCP Port", "kind": "number"},
+            {"key": "auto_enabled", "label": "AutoInterface", "kind": "toggle"},
+            {"key": "save", "label": "Save & apply", "kind": "action"},
+        ]
+
+    def _settings_state(self):
+        if self.mode != "settings":
+            return None
+        rows = self._settings_rows()
+        self.settings_index = max(0, min(self.settings_index, len(rows) - 1))
+        return {
+            "rows": rows,
+            "index": self.settings_index,
+            "values": self.settings_values,
+            "edit": self.settings_edit,
+            "status": self.settings_status,
+        }
+
     def _on_key(self, kind, value):
-        if self.picker_index is not None:
+        if self.mode == "contacts":
             self._on_picker_key(kind, value)
+            return
+        if self.mode == "settings":
+            self._on_settings_key(kind, value)
             return
         if kind == "char":
             if len(self.input) < 200:
@@ -104,14 +139,17 @@ class ChatApp:
         if kind == "ctrl_c":
             self.running = False
             return
-        if kind in ("esc", "tab"):
-            self._close_picker()
+        if kind == "esc":
+            self._close_overlay()
+            return
+        if kind == "tab":
+            self._open_settings()
             return
 
         contacts = self.config.contacts_sorted()
         if not contacts:
             if kind == "enter":
-                self._close_picker()
+                self._close_overlay()
                 self.state.add(SYS, "no contacts yet; use /add <name> <32-hex>")
             return
 
@@ -130,8 +168,13 @@ class ChatApp:
             if position < len(contacts):
                 self._select_contact(contacts[position])
 
+    def _ensure_overlay_start(self):
+        if self.mode == "chat":
+            self._overlay_saved_input = self.input
+
     def _open_contacts(self):
-        self._picker_saved_input = self.input
+        self._ensure_overlay_start()
+        self.mode = "contacts"
         self.picker_index = 0
         peer = self.state.peer
         if peer:
@@ -141,15 +184,137 @@ class ChatApp:
                     self.picker_index = index
                     break
 
-    def _close_picker(self):
+    def _open_settings(self):
+        self._ensure_overlay_start()
+        self.settings_values = interfaces.load_interface_settings(self.config)
+        self.settings_index = 0
+        self.settings_edit = None
+        self.settings_edit_backup = ""
+        self.settings_status = ""
+        self.mode = "settings"
+
+    def _close_overlay(self):
+        self.mode = "chat"
         self.picker_index = None
-        self.input = self._picker_saved_input
-        self._picker_saved_input = ""
+        self.settings_edit = None
+        self.input = self._overlay_saved_input
+        self._overlay_saved_input = ""
 
     def _select_contact(self, contact):
         self.state.set_peer(contact["address"])
         self.state.add(SYS, "peer set to " + self._peer_label(contact["address"]))
-        self._close_picker()
+        self._close_overlay()
+
+    def _on_settings_key(self, kind, value):
+        if kind == "ctrl_c":
+            self.running = False
+            return
+
+        rows = self._settings_rows()
+        if self.settings_edit:
+            if kind == "esc":
+                key = self.settings_edit
+                self.settings_values[key] = self.settings_edit_backup
+                self.settings_edit = None
+                self.settings_edit_backup = ""
+                self.settings_status = ""
+                return
+            if kind in ("enter", "tab"):
+                if self._commit_edit():
+                    self.settings_edit = None
+                    self.settings_edit_backup = ""
+                    if kind == "tab":
+                        self._close_overlay()
+                return
+            if kind == "backspace":
+                key = self.settings_edit
+                current = str(self.settings_values.get(key, ""))
+                self.settings_values[key] = current[:-1]
+                return
+            if kind == "char" and value:
+                key = self.settings_edit
+                current = str(self.settings_values.get(key, ""))
+                if key == "tcp_port":
+                    if value.isdigit() and len(current) < 5:
+                        self.settings_values[key] = current + value
+                elif len(current) < 120:
+                    self.settings_values[key] = current + value
+                return
+            if kind in ("up", "down"):
+                if not self._commit_edit():
+                    return
+                self.settings_edit = None
+                self.settings_edit_backup = ""
+                delta = -1 if kind == "up" else 1
+                self.settings_index = max(
+                    0, min(len(rows) - 1, self.settings_index + delta)
+                )
+            return
+
+        if kind in ("esc", "tab"):
+            self._close_overlay()
+            return
+        if kind == "up":
+            self.settings_index = max(0, self.settings_index - 1)
+            return
+        if kind == "down":
+            self.settings_index = min(len(rows) - 1, self.settings_index + 1)
+            return
+        if kind == "char" and value and value in "123456789":
+            position = int(value) - 1
+            if position < len(rows):
+                self.settings_index = position
+            return
+        if kind != "enter":
+            return
+
+        row = rows[self.settings_index]
+        key = row["key"]
+        row_kind = row["kind"]
+        if row_kind == "toggle":
+            self.settings_values[key] = not bool(self.settings_values.get(key))
+            self.settings_status = ""
+        elif row_kind in ("text", "number"):
+            self.settings_edit = key
+            self.settings_edit_backup = self.settings_values.get(key, "")
+            self.settings_status = ""
+        elif key == "save":
+            self._save_settings()
+
+    def _commit_edit(self):
+        key = self.settings_edit
+        if not key:
+            return True
+        if key == "tcp_host":
+            self.settings_values[key] = interfaces.clean_host(
+                self.settings_values.get(key)
+            )
+            return True
+        if key == "tcp_port":
+            text = str(self.settings_values.get(key, "")).strip()
+            if not text.isdigit() or not 1 <= int(text) <= 65535:
+                self.settings_status = "port must be 1-65535"
+                return False
+            self.settings_values[key] = int(text)
+            return True
+        return True
+
+    def _save_settings(self):
+        error, cleaned = interfaces.save_interface_settings(
+            self.config, self.settings_values
+        )
+        if error:
+            self.settings_status = "save failed: " + error
+            return
+        self.settings_values = cleaned
+        self.config.interfaces = dict(cleaned)
+        try:
+            self.config.save()
+        except OSError as exc:
+            self.settings_status = "RNS config saved; config.json failed: {}".format(exc)
+            return
+        self.settings_status = "saved - restart app to apply"
+        self.state.add(SYS, "interface settings saved; restart app to apply")
 
     def _history_move(self, delta):
         if not self.history:
@@ -186,6 +351,8 @@ class ChatApp:
             self.state.add(SYS, HELP)
         elif command in ("contacts", "c", "list"):
             self._open_contacts()
+        elif command in ("settings", "interfaces"):
+            self._open_settings()
         elif command == "to":
             self._command_to(argument)
         elif command == "save":

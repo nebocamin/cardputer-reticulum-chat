@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an *Reticulum Chat für den CardputerZero*.
 
+## 0.1.0-m5stack4 – 2026-12-03
+
+### Neu
+
+- Einstellungsdialog für Reticulum-Interfaces über zweimal **Tab** oder
+  `/settings`.
+- **TCP Client** als erster Eintrag: Enabled, Host und Port bequem auf dem
+  Gerät einstellen, um auch Ziele außerhalb des lokalen Netzes zu erreichen.
+- **AutoInterface** lässt sich im Dialog ein- und ausschalten.
+- **Save & apply** schreibt die Werte direkt in die RNS-Config; die App zeigt
+  an, dass ein Neustart zum Aktivieren nötig ist.
+
+### Geändert
+
+- Tab-Zyklus: Chat → Kontakte → Einstellungen → Chat.
+- README um Interface-Einstellungen und TCP-Client-Hinweise erweitert.
+
 ## 0.1.0-m5stack3 – 2026-12-03
 
 ### Neu

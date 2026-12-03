@@ -6,7 +6,7 @@
   "description": "Minimal LXMF chat over Reticulum for the CardputerZero",
   "store": {
     "summary": "Keyboard-first chat over Reticulum/LXMF",
-    "description": "A compact keyboard-first chat for the M5 CardputerZero that talks to other Reticulum nodes with LXMF. Messages are end-to-end encrypted and signed by your Reticulum identity. Works over AutoInterface on the local network or an optional RNode LoRa interface.",
+    "description": "A compact keyboard-first chat for the M5 CardputerZero that talks to other Reticulum nodes with LXMF. Messages are end-to-end encrypted and signed by your Reticulum identity. Works over AutoInterface on the local network, an optional TCP client connection, or an RNode LoRa interface.",
     "categories": ["Radio & Comms"],
     "screenshots": ["screenshots/main.png"],
     "icon": "packaging/icon.png",

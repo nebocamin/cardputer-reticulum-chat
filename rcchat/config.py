@@ -6,6 +6,12 @@ import threading
 APP_DIR_NAME = "reticulum-chat"
 DEFAULT_NAME = "Cardputer"
 MAX_CONTACTS = 200
+DEFAULT_INTERFACES = {
+    "tcp_enabled": False,
+    "tcp_host": "",
+    "tcp_port": 4242,
+    "auto_enabled": True,
+}
 _HASH_RE = re.compile(r"[0-9a-fA-F]{32}")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -48,6 +54,7 @@ class Config:
             self.path = os.path.join(self.data_dir, "config.json")
         self.display_name = DEFAULT_NAME
         self.peer = ""
+        self.interfaces = dict(DEFAULT_INTERFACES)
         self.load()
 
     @property
@@ -85,6 +92,19 @@ class Config:
         if isinstance(peer, str):
             self.peer = normalize_peer(peer)
 
+        raw_interfaces = data.get("interfaces")
+        if isinstance(raw_interfaces, dict):
+            for key, default in DEFAULT_INTERFACES.items():
+                value = raw_interfaces.get(key, default)
+                if isinstance(default, bool):
+                    if isinstance(value, bool):
+                        self.interfaces[key] = value
+                elif isinstance(default, int):
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        self.interfaces[key] = value
+                elif isinstance(value, str):
+                    self.interfaces[key] = value[:120]
+
         had_contacts = "contacts" in data
         contacts = data.get("contacts")
         with self._lock:
@@ -102,6 +122,7 @@ class Config:
                 "display_name": self.display_name,
                 "peer": self.peer,
                 "contacts": [dict(contact) for contact in self.contacts],
+                "interfaces": dict(self.interfaces),
             }
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as handle:

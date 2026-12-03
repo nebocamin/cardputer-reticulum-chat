@@ -27,6 +27,9 @@ PICK_SEL = (28, 42, 62)
 PICK_TEXT = (235, 240, 250)
 PICK_DIM = (130, 150, 175)
 PICK_NUM = (120, 200, 255)
+SET_ON = (120, 230, 150)
+SET_OFF = (150, 165, 185)
+SET_EDIT = (255, 235, 150)
 
 
 @lru_cache(maxsize=None)
@@ -125,9 +128,13 @@ def build_log(snapshot, draw, font, max_width):
     return lines
 
 
-def render(width, height, snapshot, input_text, blink=True, picker=None):
+def render(
+    width, height, snapshot, input_text, blink=True, picker=None, settings=None
+):
     if picker is not None:
         return render_picker(width, height, picker)
+    if settings is not None:
+        return render_settings(width, height, settings, blink)
 
     image = Image.new("RGB", (width, height), BG)
     draw = ImageDraw.Draw(image)
@@ -204,7 +211,7 @@ def render(width, height, snapshot, input_text, blink=True, picker=None):
     else:
         draw.text(
             (text_x, text_y),
-            "message, Tab=contacts, /help",
+            "Tab=contacts/settings, /help",
             font=input_font,
             fill=PLACEHOLDER,
         )
@@ -311,5 +318,94 @@ def render_picker(width, height, picker):
             font=small,
             fill=BAR_DIM,
         )
+
+    return image
+
+
+def render_settings(width, height, settings, blink=True):
+    image = Image.new("RGB", (width, height), BG)
+    draw = ImageDraw.Draw(image)
+
+    rows = settings.get("rows") or []
+    values = settings.get("values") or {}
+    index = max(0, min(settings.get("index", 0), max(0, len(rows) - 1)))
+    editing = settings.get("edit")
+    status = settings.get("status") or ""
+
+    bar_h = 16
+    draw.rectangle([(0, 0), (width - 1, bar_h - 1)], fill=BAR)
+    bar_font = load_font(10)
+    draw.text((6, 3), "Settings", font=bar_font, fill=BAR_TEXT)
+    right = "Interfaces"
+    right_width = draw.textlength(right, font=bar_font)
+    draw.text((width - right_width - 4, 3), right, font=bar_font, fill=BAR_DIM)
+
+    top = bar_h + 4
+    footer_h = 16
+    bottom = height - footer_h
+    row_h = 18
+    max_rows = max(1, (bottom - top) // row_h)
+    font = load_font(11)
+    small = load_font(9)
+    value_x = 112
+    value_width = max(30, width - value_x - 6)
+
+    draw.line([(0, bottom), (width - 1, bottom)], fill=BORDER)
+
+    for offset, row in enumerate(rows[:max_rows]):
+        y = top + offset * row_h
+        selected = offset == index
+        if selected:
+            draw.rectangle([(0, y), (width - 1, y + row_h - 1)], fill=PICK_SEL)
+
+        key = row.get("key", "")
+        kind = row.get("kind", "")
+        label = row.get("label", "")
+        draw.text(
+            (8, y + 2),
+            _ellipsize(draw, label, font, value_x - 14),
+            font=font,
+            fill=PICK_TEXT if selected else (200, 205, 215),
+        )
+
+        value = values.get(key, "")
+        if kind == "toggle":
+            shown = "on" if value else "off"
+            color = SET_ON if value else SET_OFF
+        elif kind in ("text", "number"):
+            shown = str(value) if value != "" else "<empty>"
+            color = SET_EDIT if editing == key else PICK_TEXT
+            if editing == key:
+                shown += "_" if blink else " "
+        else:
+            shown = "<enter>"
+            color = BAR_TEXT if selected else BAR_DIM
+        draw.text(
+            (value_x, y + 2),
+            _ellipsize(draw, shown, font, value_width),
+            font=font,
+            fill=color,
+        )
+
+    if status:
+        text = status
+        lowered = status.lower()
+        color = (
+            ERR_TEXT
+            if any(word in lowered for word in ("failed", "required", "must"))
+            else SYS_TEXT
+        )
+    elif editing:
+        text = "Enter=ok  Esc=cancel  Backspace=delete"
+        color = BAR_DIM
+    else:
+        text = "Up/Down=select  Enter=change  Tab=chat"
+        color = BAR_DIM
+    draw.text(
+        (4, height - 13),
+        _ellipsize(draw, text, small, width - 8),
+        font=small,
+        fill=color,
+    )
 
     return image
